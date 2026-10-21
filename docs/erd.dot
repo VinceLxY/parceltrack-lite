@@ -1,0 +1,64 @@
+digraph ERD {
+  graph [rankdir=LR, splines=spline, bgcolor="white", pad=0.4, nodesep=0.6, ranksep=1.1, fontname="Helvetica"];
+  node  [shape=plaintext, fontname="Helvetica", fontsize=11];
+  edge  [splines=true, fontname="Helvetica", fontsize=10, color="#555555", arrowhead=crow, arrowtail=tee, dir=both];
+
+  users [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+   <TR><TD BGCOLOR="#1F4E79" COLSPAN="2"><FONT COLOR="white"><B>users</B></FONT></TD></TR>
+   <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT" PORT="id">INT</TD></TR>
+   <TR><TD ALIGN="LEFT">fullname</TD><TD ALIGN="LEFT">VARCHAR(100)</TD></TR>
+   <TR><TD ALIGN="LEFT">email <I>(unique)</I></TD><TD ALIGN="LEFT">VARCHAR(150)</TD></TR>
+   <TR><TD ALIGN="LEFT">phone</TD><TD ALIGN="LEFT">VARCHAR(20)</TD></TR>
+   <TR><TD ALIGN="LEFT">password_hash</TD><TD ALIGN="LEFT">bcrypt</TD></TR>
+   <TR><TD ALIGN="LEFT">role</TD><TD ALIGN="LEFT">admin|seller|rider</TD></TR>
+   <TR><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT">active|disabled</TD></TR>
+   <TR><TD ALIGN="LEFT">failed_attempts</TD><TD ALIGN="LEFT">TINYINT</TD></TR>
+   <TR><TD ALIGN="LEFT">locked_until</TD><TD ALIGN="LEFT">DATETIME</TD></TR>
+   <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">DATETIME</TD></TR>
+  </TABLE>>];
+
+  parcels [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+   <TR><TD BGCOLOR="#1F4E79" COLSPAN="2"><FONT COLOR="white"><B>parcels</B></FONT></TD></TR>
+   <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT" PORT="id">INT</TD></TR>
+   <TR><TD ALIGN="LEFT">tracking_no <I>(unique)</I></TD><TD ALIGN="LEFT">CHAR(14) random</TD></TR>
+   <TR><TD ALIGN="LEFT" PORT="seller"><B>FK</B> seller_id</TD><TD ALIGN="LEFT">→ users.id</TD></TR>
+   <TR><TD ALIGN="LEFT" PORT="rider"><B>FK</B> rider_id</TD><TD ALIGN="LEFT">→ users.id (null)</TD></TR>
+   <TR><TD ALIGN="LEFT">recipient_name</TD><TD ALIGN="LEFT">VARCHAR(100)</TD></TR>
+   <TR><TD ALIGN="LEFT">recipient_phone</TD><TD ALIGN="LEFT">VARCHAR(20)</TD></TR>
+   <TR><TD ALIGN="LEFT">recipient_address</TD><TD ALIGN="LEFT">VARCHAR(255)</TD></TR>
+   <TR><TD ALIGN="LEFT">weight_kg</TD><TD ALIGN="LEFT">DECIMAL(6,2)</TD></TR>
+   <TR><TD ALIGN="LEFT">current_status</TD><TD ALIGN="LEFT">ENUM(5 statuses)</TD></TR>
+   <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">DATETIME</TD></TR>
+   <TR><TD ALIGN="LEFT">delivered_at</TD><TD ALIGN="LEFT">DATETIME</TD></TR>
+  </TABLE>>];
+
+  status_history [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+   <TR><TD BGCOLOR="#2E7D32" COLSPAN="2"><FONT COLOR="white"><B>status_history</B></FONT></TD></TR>
+   <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT">INT</TD></TR>
+   <TR><TD ALIGN="LEFT" PORT="parcel"><B>FK</B> parcel_id</TD><TD ALIGN="LEFT">→ parcels.id</TD></TR>
+   <TR><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT">ENUM(5 statuses)</TD></TR>
+   <TR><TD ALIGN="LEFT" PORT="by"><B>FK</B> changed_by</TD><TD ALIGN="LEFT">→ users.id</TD></TR>
+   <TR><TD ALIGN="LEFT">photo_path</TD><TD ALIGN="LEFT">VARCHAR(255)</TD></TR>
+   <TR><TD ALIGN="LEFT">changed_at</TD><TD ALIGN="LEFT">DATETIME</TD></TR>
+  </TABLE>>];
+
+  audit_log [label=<
+  <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+   <TR><TD BGCOLOR="#B23B3B" COLSPAN="2"><FONT COLOR="white"><B>audit_log</B></FONT></TD></TR>
+   <TR><TD ALIGN="LEFT"><B>PK</B> id</TD><TD ALIGN="LEFT">INT</TD></TR>
+   <TR><TD ALIGN="LEFT" PORT="user"><B>FK</B> user_id</TD><TD ALIGN="LEFT">→ users.id (null)</TD></TR>
+   <TR><TD ALIGN="LEFT">event</TD><TD ALIGN="LEFT">LOGIN_OK, LOGIN_FAIL, …</TD></TR>
+   <TR><TD ALIGN="LEFT">detail</TD><TD ALIGN="LEFT">no passwords/addresses</TD></TR>
+   <TR><TD ALIGN="LEFT">ip_address</TD><TD ALIGN="LEFT">VARCHAR(45)</TD></TR>
+   <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">DATETIME</TD></TR>
+  </TABLE>>];
+
+  users:id:e -> parcels:seller:w [label="registers (seller)  1 : N"];
+  users:id:e -> parcels:rider:w  [label="delivers (rider)  1 : N"];
+  parcels:id:e -> status_history:parcel:w [label="has  1 : N"];
+  users:id:e -> status_history:by:w [label="changes  1 : N"];
+  users:id:e -> audit_log:user:w [label="generates  1 : N"];
+}
