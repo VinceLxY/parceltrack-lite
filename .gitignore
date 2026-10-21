@@ -1,0 +1,4 @@
+config.local.php
+logs/*.log
+storage/uploads/*
+!storage/uploads/.gitkeep

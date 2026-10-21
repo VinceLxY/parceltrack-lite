@@ -1,119 +1,67 @@
+<?php
+/**
+ * Front controller (group responsibility)
+ *
+ * FIXES the critical starter-kit flaw:  include $_GET['page'].'.php'
+ * Now only pages in the whitelist below can be loaded, and the user's role
+ * is checked on the server BEFORE the page runs (P1 - least privilege).
+ */
+require __DIR__ . '/lib/bootstrap.php';
+require_login();
+
+// page name => [file, title, roles allowed]
+const PAGES = [
+    'home'            => ['home.php',            'Dashboard',          ['admin', 'seller', 'rider']],
+    // Module 2 - Parcel registration (Seller)
+    'register_parcel' => ['register_parcel.php', 'Register Parcel',    ['seller']],
+    'my_parcels'      => ['my_parcels.php',      'My Parcels',         ['seller']],
+    'view_parcel'     => ['view_parcel.php',     'Parcel Details',     ['seller', 'rider', 'admin']],
+    // Module 3 - Delivery (Admin / Rider)
+    'assign_parcels'  => ['assign_parcels.php',  'Assign Parcels',     ['admin']],
+    'rider_parcels'   => ['rider_parcels.php',   'My Deliveries',      ['rider']],
+];
+
+$page = $_GET['page'] ?? 'home';
+if (!is_string($page) || !array_key_exists($page, PAGES)) {
+    $page = 'home';
+}
+[$file, $title, $roles] = PAGES[$page];
+
+$denied = !in_array(current_role(), $roles, true);
+if ($denied) {
+    audit('ACCESS_DENIED', current_user_id(), 'page=' . $page);
+    http_response_code(403);
+    $content = '<div class="alert alert-danger"><b>403 Forbidden.</b> Your role is not allowed to open this page.</div>';
+} else {
+    // Run the page first (so it can redirect after a POST), then place its output in the layout
+    ob_start();
+    require __DIR__ . '/pages/' . $file;
+    $content = ob_get_clean();
+}
+$flash = flash();
+?>
 <!DOCTYPE html>
 <html lang="en">
-<?php session_start() ?>
-<?php 
-	if(!isset($_SESSION['login_id']))
-	    header('location:homepage.php');
-	include 'header.php' 
-?>
-<body class="hold-transition sidebar-mini layout-fixed layout-navbar-fixed layout-footer-fixed">
+<?php include __DIR__ . '/header.php'; ?>
+<body class="hold-transition sidebar-mini layout-fixed layout-navbar-fixed">
 <div class="wrapper">
-  <?php include 'topbar.php' ?>
-  <?php include 'sidebar.php' ?>
-
-  <!-- Content Wrapper. Contains page content -->
+  <?php include __DIR__ . '/topbar.php'; ?>
+  <?php include __DIR__ . '/sidebar.php'; ?>
   <div class="content-wrapper">
-  	 <div class="toast" id="alert_toast" role="alert" aria-live="assertive" aria-atomic="true">
-	    <div class="toast-body text-white">
-	    </div>
-	  </div>
-    <div id="toastsContainerTopRight" class="toasts-top-right fixed"></div>
-    <!-- Content Header (Page header) -->
     <div class="content-header">
-      <div class="container-fluid">
-        <div class="row mb-2">
-          <div class="col-sm-6">
-            <h1 class="m-0"><?php echo $title ?></h1>
-          </div><!-- /.col -->
-
-        </div><!-- /.row -->
-            <hr class="border-primary">
-      </div><!-- /.container-fluid -->
+      <div class="container-fluid"><h1 class="m-0"><?= e($title) ?></h1></div>
     </div>
-    <!-- /.content-header -->
-
-    <!-- Main content -->
     <section class="content">
       <div class="container-fluid">
-         <?php 
-          $page = isset($_GET['page']) ? $_GET['page'] : 'home';
-          include $page.'.php';
-          ?>
-      </div><!--/. container-fluid -->
+        <?php if ($flash): ?>
+          <div class="alert alert-<?= e($flash['type']) ?>"><?= e($flash['msg']) ?></div>
+        <?php endif; ?>
+        <?= $content ?>
+      </div>
     </section>
-    <!-- /.content -->
-    <div class="modal fade" id="confirm_modal" role='dialog'>
-    <div class="modal-dialog modal-md" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-        <h5 class="modal-title">Confirmation</h5>
-      </div>
-      <div class="modal-body">
-        <div id="delete_content"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-primary" id='confirm' onclick="">Continue</button>
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-      </div>
-      </div>
-    </div>
   </div>
-  <div class="modal fade" id="uni_modal" role='dialog'>
-    <div class="modal-dialog modal-md" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-        <h5 class="modal-title"></h5>
-      </div>
-      <div class="modal-body">
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-success" id='submit' onclick="$('#uni_modal form').submit()">Save</button>
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-      </div>
-      </div>
-    </div>
-  </div>
-  <div class="modal fade" id="uni_modal_right" role='dialog'>
-    <div class="modal-dialog modal-full-height  modal-md" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-        <h5 class="modal-title"></h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span class="fa fa-arrow-right"></span>
-        </button>
-      </div>
-      <div class="modal-body">
-      </div>
-      </div>
-    </div>
-  </div>
-  <div class="modal fade" id="viewer_modal" role='dialog'>
-    <div class="modal-dialog modal-md" role="document">
-      <div class="modal-content">
-              <button type="button" class="btn-close" data-dismiss="modal"><span class="fa fa-times"></span></button>
-              <img src="" alt="">
-      </div>
-    </div>
-  </div>
-  </div>
-  <!-- /.content-wrapper -->
-
-  <!-- Control Sidebar -->
-  <aside class="control-sidebar control-sidebar-dark">
-    <!-- Control sidebar content goes here -->
-  </aside>
-  <!-- /.control-sidebar -->
-
-  <!-- Main Footer -->
-  <footer class="main-footer" style="height: 60px">
-  <p>© <?php echo date('Y');?> EazySurvey | Survey Management System </p>
-  </footer>
+  <footer class="main-footer"><small>&copy; <?= date('Y') ?> RapidExpress Sdn. Bhd. &middot; ParcelTrack Lite</small></footer>
 </div>
-<!-- ./wrapper -->
-
-<!-- REQUIRED SCRIPTS -->
-<!-- jQuery -->
-<!-- Bootstrap -->
-<?php include 'footer.php' ?>
+<?php include __DIR__ . '/footer.php'; ?>
 </body>
 </html>
