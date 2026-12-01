@@ -6,7 +6,7 @@
  *  - configuration loaded OUTSIDE source code (P4)
  *  - PDO database connection with real prepared statements
  *  - safe error handling: generic message to users, details to log only (P4)
- *  - hardened session cookies
+ *  - hardened session cookies, idle timeout, disabled accounts logged out at once (P1)
  *  - helpers for output encoding, CSRF, access control and audit logging (P1, P5)
  */
 
@@ -46,7 +46,7 @@ set_error_handler(function (int $no, string $str, string $file, int $line) {
 
 // ---------------------------------------------------------------------
 // 2. Configuration (P4): credentials are NOT written in source code.
-//    Order: environment variables, then config.local.php (git-ignored).
+//    Order: environment variables PT_*, then config.local.php (git-ignored).
 // ---------------------------------------------------------------------
 function config(string $key, $default = null)
 {
@@ -98,14 +98,33 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+function end_session(): void
+{
+    $_SESSION = [];
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 3600, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+    session_destroy();
+}
+
 const SESSION_IDLE_SECONDS = 1800; // 30 minutes
 if (isset($_SESSION['user_id'])) {
     if (time() - ($_SESSION['last_seen'] ?? 0) > SESSION_IDLE_SECONDS) {
-        $_SESSION = [];
-        session_destroy();
+        end_session();
         header('Location: login.php?timeout=1');
         exit;
     }
+    // P1: an account disabled by the Admin (e.g. a rider who left) loses access immediately,
+    // even if they are still logged in. The role is also re-read so a stale session cannot keep it.
+    $chk = db()->prepare('SELECT role, status, must_change_password FROM users WHERE id = ?');
+    $chk->execute([(int)$_SESSION['user_id']]);
+    $u = $chk->fetch();
+    if (!$u || $u['status'] !== 'active') {
+        end_session();
+        header('Location: login.php?disabled=1');
+        exit;
+    }
+    $_SESSION['role'] = $u['role'];
+    $_SESSION['must_change_password'] = (int)$u['must_change_password'] === 1;
     $_SESSION['last_seen'] = time();
 }
 
@@ -205,6 +224,37 @@ function flash(?string $msg = null, string $type = 'success'): ?array
     $f = $_SESSION['flash'] ?? null;
     unset($_SESSION['flash']);
     return $f;
+}
+
+/** P2: shared password rule (min. 10 characters, not the same as the e-mail). */
+const MIN_PASSWORD_LENGTH = 10;
+function password_problem(string $password, string $email = ''): ?string
+{
+    if (strlen($password) < MIN_PASSWORD_LENGTH) {
+        return 'Password must be at least ' . MIN_PASSWORD_LENGTH . ' characters (policy P2).';
+    }
+    if (strlen($password) > 72) {
+        return 'Password must be at most 72 characters.';           // bcrypt limit
+    }
+    if ($email !== '' && strcasecmp($password, $email) === 0) {
+        return 'Password must not be the same as the email address.';
+    }
+    return null;
+}
+
+function hash_password(string $password): string
+{
+    return password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+}
+
+/** Proof-of-delivery photos are stored OUTSIDE the web root (M3). */
+function upload_dir(): string
+{
+    $dir = rtrim((string)config('upload_dir', dirname(APP_ROOT, 2) . '/parceltrack_uploads'), '/\\');
+    if (!is_dir($dir)) {
+        mkdir($dir, 0750, true);
+    }
+    return $dir;
 }
 
 const PARCEL_STATUSES = ['Registered', 'Assigned', 'Out for Delivery', 'Delivered', 'Failed'];

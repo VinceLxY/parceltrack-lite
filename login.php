@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         if (!$user) {
             // Same work as a real check so response time does not reveal valid emails
-            password_verify($password, '$2y$12$iaWQj6FctaKzLaAzWdt1lelcka2JU2QDKX1wWf8d.mB5FFgmBVjLq');
+            password_verify($password, '$2y$12$ijGVvIiRDPZJZxRmwG9UfO8x.atVobCue6T6vjFhYVG4SSrOdlSku');
             audit('LOGIN_FAIL', null, 'unknown account');
         } else {
             $fails  = (int)$user['failed_attempts'] + 1;
@@ -77,6 +77,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p class="login-box-msg">Sign in as Seller, Rider or Admin</p>
       <?php if (isset($_GET['timeout'])): ?>
         <div class="alert alert-warning">Your session expired. Please log in again.</div>
+      <?php endif; ?>
+      <?php if (isset($_GET['disabled'])): ?>
+        <div class="alert alert-warning">Your account is not active. Please contact the administrator.</div>
       <?php endif; ?>
       <?php if (isset($_GET['registered'])): ?>
         <div class="alert alert-success">Seller account created. You can now log in.</div>

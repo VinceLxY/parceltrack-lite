@@ -26,16 +26,17 @@ DROP TABLE IF EXISTS users;
 -- users : Admin, Seller and Rider accounts (Module 1)
 -- ---------------------------------------------------------------------
 CREATE TABLE users (
-  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  fullname        VARCHAR(100)  NOT NULL,
-  email           VARCHAR(150)  NOT NULL UNIQUE,
-  phone           VARCHAR(20)   NOT NULL,
-  password_hash   VARCHAR(255)  NOT NULL,              -- bcrypt (password_hash)
-  role            ENUM('admin','seller','rider') NOT NULL DEFAULT 'seller',
-  status          ENUM('active','disabled') NOT NULL DEFAULT 'active',  -- P1: disable leavers
-  failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0, -- brute-force lockout
-  locked_until    DATETIME NULL,
-  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  id                   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  fullname             VARCHAR(100)  NOT NULL,
+  email                VARCHAR(150)  NOT NULL UNIQUE,
+  phone                VARCHAR(20)   NOT NULL,
+  password_hash        VARCHAR(255)  NOT NULL,              -- bcrypt (password_hash)
+  role                 ENUM('admin','seller','rider') NOT NULL DEFAULT 'seller',
+  status               ENUM('active','disabled') NOT NULL DEFAULT 'active',  -- P1: disable leavers
+  failed_attempts      TINYINT UNSIGNED NOT NULL DEFAULT 0, -- brute-force lockout
+  locked_until         DATETIME NULL,
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,       -- riders created by Admin get a temporary password
+  created_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -53,7 +54,7 @@ CREATE TABLE parcels (
   current_status    ENUM('Registered','Assigned','Out for Delivery','Delivered','Failed')
                     NOT NULL DEFAULT 'Registered',
   created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  delivered_at      DATETIME NULL,                     -- P3: anonymise 12 months after
+  delivered_at      DATETIME NULL,                     -- P3: anonymised 12 months after
   CONSTRAINT fk_parcel_seller FOREIGN KEY (seller_id) REFERENCES users(id),
   CONSTRAINT fk_parcel_rider  FOREIGN KEY (rider_id)  REFERENCES users(id),
   INDEX idx_parcel_status (current_status)
@@ -67,7 +68,7 @@ CREATE TABLE status_history (
   parcel_id   INT UNSIGNED NOT NULL,
   status      ENUM('Registered','Assigned','Out for Delivery','Delivered','Failed') NOT NULL,
   changed_by  INT UNSIGNED NOT NULL,
-  photo_path  VARCHAR(255) NULL,                       -- proof of delivery, stored outside web root
+  photo_path  VARCHAR(255) NULL,                       -- random file name; file stored outside web root
   changed_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_hist_parcel FOREIGN KEY (parcel_id)  REFERENCES parcels(id) ON DELETE CASCADE,
   CONSTRAINT fk_hist_user   FOREIGN KEY (changed_by) REFERENCES users(id)
@@ -80,9 +81,10 @@ CREATE TABLE status_history (
 CREATE TABLE audit_log (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id     INT UNSIGNED NULL,
-  event       VARCHAR(30)  NOT NULL,   -- LOGIN_OK, LOGIN_FAIL, LOGIN_LOCKED, LOGOUT,
-                                       -- PARCEL_CREATE, PARCEL_ASSIGN, STATUS_CHANGE,
-                                       -- TRACK_LOOKUP, ACCESS_DENIED
+  event       VARCHAR(30)  NOT NULL,   -- LOGIN_OK, LOGIN_FAIL, LOGIN_LOCKED, LOGOUT, PASSWORD_CHANGE,
+                                       -- USER_CREATE, USER_DISABLE, USER_ENABLE, USER_UNLOCK,
+                                       -- PARCEL_CREATE, PARCEL_ASSIGN, STATUS_CHANGE, UPLOAD_REJECTED,
+                                       -- TRACK_LOOKUP, TRACK_BLOCKED, ACCESS_DENIED, ANONYMISE
   detail      VARCHAR(255) NULL,
   ip_address  VARCHAR(45)  NOT NULL,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -126,8 +128,9 @@ INSERT INTO status_history (parcel_id, status, changed_by, changed_at) VALUES
 (6, 'Registered',       3, '2026-10-21 08:00:00');
 
 -- ---------------------------------------------------------------------
--- Dedicated least-privilege database account (P4: do NOT use root).
--- Change the password below, then put the same value in config.php.
+-- Dedicated least-privilege database account (P4: do NOT use root on the server).
+-- Run these lines as root on the CLOUD server, with your own strong password,
+-- then put the same values in config.local.php (or PT_DB_USER / PT_DB_PASS).
 -- ---------------------------------------------------------------------
 -- CREATE USER 'parceltrack_app'@'localhost' IDENTIFIED BY 'CHANGE_ME_Strong#Pass2026';
 -- GRANT SELECT, INSERT, UPDATE, DELETE ON parceltrack_db.* TO 'parceltrack_app'@'localhost';

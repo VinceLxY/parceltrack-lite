@@ -37,7 +37,7 @@ if (!$p) {
     return;
 }
 
-$h = db()->prepare('SELECT h.status, h.changed_at, u.fullname
+$h = db()->prepare('SELECT h.id, h.status, h.changed_at, h.photo_path, u.fullname
                     FROM status_history h JOIN users u ON u.id = h.changed_by
                     WHERE h.parcel_id = ? ORDER BY h.changed_at, h.id');
 $h->execute([$p['id']]);
@@ -57,6 +57,9 @@ $history = $h->fetchAll();
           <dt class="col-sm-4">Seller</dt><dd class="col-sm-8"><?= e($p['seller_name']) ?></dd>
           <dt class="col-sm-4">Rider</dt><dd class="col-sm-8"><?= e($p['rider_name'] ?? '-') ?></dd>
         </dl>
+        <?php if (current_role() === 'rider' && in_array($p['current_status'], ['Assigned', 'Out for Delivery', 'Failed'], true)): ?>
+          <a class="btn btn-primary mt-3" href="index.php?page=update_status&amp;id=<?= (int)$p['id'] ?>"><i class="fas fa-edit"></i> Update status</a>
+        <?php endif; ?>
       </div>
     </div>
   </div>
@@ -65,10 +68,11 @@ $history = $h->fetchAll();
       <div class="card-header"><h3 class="card-title">Status history</h3></div>
       <div class="card-body p-0">
         <table class="table mb-0">
-          <thead><tr><th>Status</th><th>Date &amp; time</th><th>By</th></tr></thead>
+          <thead><tr><th>Status</th><th>Date &amp; time</th><th>By</th><th>Photo</th></tr></thead>
           <tbody>
           <?php foreach ($history as $row): ?>
-            <tr><td><?= status_badge($row['status']) ?></td><td><?= e($row['changed_at']) ?></td><td><?= e($row['fullname']) ?></td></tr>
+            <tr><td><?= status_badge($row['status']) ?></td><td><?= e($row['changed_at']) ?></td><td><?= e($row['fullname']) ?></td>
+                <td><?php if ($row['photo_path']): ?><a href="photo.php?h=<?= (int)$row['id'] ?>" target="_blank"><i class="fas fa-image"></i> View</a><?php endif; ?></td></tr>
           <?php endforeach; ?>
           </tbody>
         </table>

@@ -6,12 +6,11 @@
  *  - Role is FIXED to 'seller' on the server. The starter kit let users pick
  *    their own role (even Administrator); that field no longer exists.
  *  - Server-side validation of every field
- *  - P2: password at least 10 characters, stored with bcrypt
+ *  - P2: password at least 10 characters (shared rule in lib/bootstrap.php), stored with bcrypt
  *  - Parameterised queries; duplicate e-mail handled with a generic message
  */
 require __DIR__ . '/lib/bootstrap.php';
 
-const MIN_PASSWORD_LENGTH = 10;
 
 $errors = [];
 $old = ['fullname' => '', 'email' => '', 'phone' => ''];
@@ -33,8 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!preg_match('/^(\+?60|0)1[0-9]{8,9}$/', $old['phone'])) {
         $errors[] = 'Please enter a valid Malaysian mobile number (e.g. 0123456789).';
     }
-    if (strlen($password) < MIN_PASSWORD_LENGTH) {
-        $errors[] = 'Password must be at least ' . MIN_PASSWORD_LENGTH . ' characters (policy P2).';
+    if ($p = password_problem($password, $old['email'])) {
+        $errors[] = $p;
     }
     if ($password !== $confirm) {
         $errors[] = 'Passwords do not match.';
@@ -49,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare('INSERT INTO users (fullname, email, phone, password_hash, role, created_at)
                            VALUES (?, ?, ?, ?, ?, ?)')
                 ->execute([$old['fullname'], $old['email'], $old['phone'],
-                           password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]), 'seller', now()]);
+                           hash_password($password), 'seller', now()]);
             audit('SELLER_REGISTER', (int)db()->lastInsertId());
             header('Location: login.php?registered=1');
             exit;

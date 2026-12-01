@@ -2,7 +2,8 @@
 defined('APP_LOADED') or exit;
 // The menu is for convenience only. Real access control is enforced in index.php (P1).
 $menu = [
-    'admin'  => [['home', 'fa-tachometer-alt', 'Dashboard'], ['assign_parcels', 'fa-user-tag', 'Assign Parcels']],
+    'admin'  => [['home', 'fa-tachometer-alt', 'Dashboard'], ['assign_parcels', 'fa-user-tag', 'Assign Parcels'],
+                 ['manage_users', 'fa-users-cog', 'Manage Users'], ['audit_log', 'fa-clipboard-list', 'Security Log']],
     'seller' => [['home', 'fa-tachometer-alt', 'Dashboard'], ['register_parcel', 'fa-plus-square', 'Register Parcel'],
                  ['my_parcels', 'fa-box', 'My Parcels']],
     'rider'  => [['home', 'fa-tachometer-alt', 'Dashboard'], ['rider_parcels', 'fa-motorcycle', 'My Deliveries']],

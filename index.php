@@ -12,6 +12,10 @@ require_login();
 // page name => [file, title, roles allowed]
 const PAGES = [
     'home'            => ['home.php',            'Dashboard',          ['admin', 'seller', 'rider']],
+    // Module 1 - Users (Admin) and own password (everyone)
+    'manage_users'    => ['manage_users.php',    'Manage Users',       ['admin']],
+    'change_password' => ['change_password.php', 'Change Password',    ['admin', 'seller', 'rider']],
+    'audit_log'       => ['audit_log.php',       'Security Log',       ['admin']],
     // Module 2 - Parcel registration (Seller)
     'register_parcel' => ['register_parcel.php', 'Register Parcel',    ['seller']],
     'my_parcels'      => ['my_parcels.php',      'My Parcels',         ['seller']],
@@ -19,11 +23,17 @@ const PAGES = [
     // Module 3 - Delivery (Admin / Rider)
     'assign_parcels'  => ['assign_parcels.php',  'Assign Parcels',     ['admin']],
     'rider_parcels'   => ['rider_parcels.php',   'My Deliveries',      ['rider']],
+    'update_status'   => ['update_status.php',   'Update Delivery Status', ['rider']],
 ];
 
 $page = $_GET['page'] ?? 'home';
 if (!is_string($page) || !array_key_exists($page, PAGES)) {
     $page = 'home';
+}
+// M1: a rider created by the Admin must replace the temporary password before using the system
+if (!empty($_SESSION['must_change_password']) && $page !== 'change_password') {
+    header('Location: index.php?page=change_password');
+    exit;
 }
 [$file, $title, $roles] = PAGES[$page];
 

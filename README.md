@@ -7,14 +7,17 @@ Secure parcel tracking system for RapidExpress Sdn. Bhd. — STTCK3033 Secure So
 > All later commits are our own changes.
 
 ## Stack
-PHP 8 · MySQL / MariaDB · PDO (prepared statements) · AdminLTE 3 · Git/GitHub · cloud VM (planned)
+PHP 8 · MySQL / MariaDB · PDO (prepared statements) · AdminLTE 3 · Git/GitHub · Ubuntu cloud VM (see `docs/DEPLOYMENT.md`)
 
-## Run locally (XAMPP / Laragon)
-1. Copy the folder to `htdocs/parceltrack` (XAMPP) or `www/parceltrack` (Laragon).
-2. phpMyAdmin → **Import** → `database/parceltrack.sql` (creates `parceltrack_db`).
+## Run locally (XAMPP)
+1. Copy the folder to `C:\xampp\htdocs\parceltrack-lite`.
+2. phpMyAdmin → **Import** → `database/parceltrack.sql` (creates `parceltrack_db`; re-import to reset the demo data).
 3. Copy `config.sample.php` to `config.local.php` and set the database login
-   (on XAMPP: `db_user` = `root`, `db_pass` = `''` — local only, never on the server).
-4. Open `http://localhost/parceltrack/login.php`.
+   (XAMPP: `db_user` = `root`, `db_pass` = `''` — local only, never on the server).
+4. Open `http://localhost/parceltrack-lite/login.php`.
+
+Proof-of-delivery photos are saved **outside the web root**: by default `C:\xampp\parceltrack_uploads`
+(created automatically). Change it with `upload_dir` in `config.local.php`.
 
 | Email | Password | Role |
 |---|---|---|
@@ -28,36 +31,35 @@ All data is fake (policy P4).
 
 ## Structure
 ```
-index.php           front controller: page whitelist + server-side role check
-login.php           M1 login        register.php  M1 seller self-registration
-logout.php          M1 logout       track.php     M2 public tracking (no login)
-pages/              pages loaded through index.php (direct access denied)
-  register_parcel.php, my_parcels.php, view_parcel.php      (M2)
-  home.php (dashboard), assign_parcels.php, rider_parcels.php (M3)
-lib/bootstrap.php   config, PDO, sessions, CSRF, escaping, access control, audit log
+index.php            front controller: page whitelist + server-side role check + forced password change
+login.php            M1 login              register.php   M1 seller self-registration
+logout.php           M1 logout             track.php      M2 public tracking (no login)
+photo.php            M3 serves proof-of-delivery photos (ownership checked)
+pages/               pages loaded through index.php (direct access denied)
+  manage_users.php, change_password.php                       (M1)
+  register_parcel.php, my_parcels.php, view_parcel.php        (M2)
+  home.php (dashboard), assign_parcels.php, rider_parcels.php,
+  update_status.php (status + photo upload)                   (M3)
+  audit_log.php        security log viewer (Admin, P5)
+lib/bootstrap.php    config, PDO, sessions, CSRF, escaping, access control, audit log, password rule
+maintenance/         anonymise_old_parcels.php (P3, command line / cron only)
 database/parceltrack.sql
+docs/                ERD, deployment guide, security test cases
 ```
 
-## Module allocation
-| Module | Scope |
-|---|---|
-| M1 Login & User Management | login/logout, seller self-registration, admin creates riders, change password |
-| M2 Parcel Registration & Public Tracking | register parcel, random tracking no., own-parcel list/search, public tracking |
-| M3 Delivery Update & Admin Dashboard | assign riders, rider's parcels, status update + photo, dashboard |
+## Modules and security controls
+| Module | Functions | Key controls |
+|---|---|---|
+| M1 Login & User Management | login/logout (3 roles), seller self-registration, Admin creates riders, enable/disable/unlock accounts, change password | prepared statements; bcrypt; lockout after 5 failures; session regenerated on login and destroyed on logout; role checked on server; disabled users logged out at once; logins logged without passwords |
+| M2 Parcel Registration & Public Tracking | register parcel, random tracking no., own-parcel list/search, parcel details, public tracking | prepared statements; output encoding; ownership check on every parcel ID; `random_bytes` tracking numbers; server-side validation; tracking page shows status only; 10 lookups/min rate limit |
+| M3 Delivery Update & Admin Dashboard | assign parcels to riders, rider's assigned parcels, status update with JPG/PNG photo, admin dashboard by status | rider can only update assigned parcels; valid status transitions only; upload: 2 MB, extension, real content (finfo + getimagesize), re-encoded, random name, stored outside web root, served by `photo.php`; status changes logged with user and time |
 
-## Progress (two-week progress check)
-**Done**
-- Starter kit committed unmodified; survey features removed
-- New database: `users`, `parcels`, `status_history`, `audit_log`
-- Fixed critical kit flaws: `include $_GET['page']` (now whitelist), open `ajax.php` (removed),
-  unrestricted upload code (removed), MD5 passwords (now bcrypt), root DB login in code
-  (now `config.local.php` / environment variables), `display_errors` (now logs only)
-- M1: secure login/logout, lockout, session regeneration, seller registration (role forced)
-- M2: register parcel, random tracking number, my parcels + search, IDOR check, public tracking + rate limit
-- M3: admin dashboard by status, assign parcel to rider, rider's assigned list, security log
+## Policies
+- **P1** least privilege: server-side role and ownership checks; Admin disables leavers (effective immediately)
+- **P2** passwords ≥ 10 characters, bcrypt, temporary rider passwords must be changed at first login
+- **P3** tracking page hides personal data; no export feature; `maintenance/anonymise_old_parcels.php` removes recipient data and photos 12 months after delivery
+- **P4** no credentials in code (`config.local.php` / environment variables, git-ignored); fake data only; generic error messages, details in `logs/app.log`
+- **P5** `audit_log` table: logins, failed logins, lockouts, password changes, account changes, assignments, status changes, rejected uploads, denied access — never passwords or addresses
 
-**Next**
-- M1: admin creates/disables rider accounts, change password
-- M3: rider status update + proof-of-delivery photo upload (stored outside web root)
-- Security test case document; OWASP ZAP scan
-- Cloud deployment (HTTPS, dedicated DB user)
+## Security testing
+`docs/` contains the security test case document (51 test cases, input / expected / actual / owner).
