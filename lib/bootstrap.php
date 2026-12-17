@@ -55,7 +55,11 @@ function config(string $key, $default = null)
         $cfg = [];
         $local = APP_ROOT . '/config.local.php';
         if (is_file($local)) {
+            // Discard any stray output from the config file (e.g. an invisible UTF-8 BOM
+            // added by Notepad), which would otherwise corrupt downloads such as photos.
+            ob_start();
             $cfg = require $local;
+            ob_end_clean();
         }
     }
     $env = getenv('PT_' . strtoupper($key));

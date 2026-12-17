@@ -32,6 +32,10 @@ if (!$path || !is_file($path)) {
     exit('Not found.');
 }
 
+// Send nothing but the image: drop anything already buffered (stray whitespace or a BOM)
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
 header('Content-Type: ' . (str_ends_with($name, '.png') ? 'image/png' : 'image/jpeg'));
 header('Content-Length: ' . filesize($path));
 header('Content-Disposition: inline; filename="proof.' . pathinfo($name, PATHINFO_EXTENSION) . '"');
